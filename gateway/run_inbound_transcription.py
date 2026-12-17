@@ -163,14 +163,14 @@ class GatewayInboundTranscriptionMixin:
         if not stt_enabled_for_turn(self):
             notes = []
             for path in audio_paths:
-                abs_path = await asyncio.to_thread(os.path.abspath, path)
+                abs_path = os.path.abspath(path)
                 duration_str = await _probe_audio_duration(abs_path)
                 suffix = f" (duration: {duration_str})" if duration_str else ""
                 notes.append(f"[The user sent a voice message: {abs_path}{suffix}]")
             return (self._prepend_media_prefix("\n\n".join(notes), user_text) if notes else user_text), []
 
         try:
-            from tools.transcription_tools import (
+            from speech.transcription.transcriber import (
                 transcribe_audio, transcribe_audio_local_fallback
             )
         except ModuleNotFoundError as e:
@@ -198,7 +198,7 @@ class GatewayInboundTranscriptionMixin:
                     successful_transcripts.append(transcript)
                 enriched_parts.append(note)
             except Exception as e:
-                logger.error("Transcription error: %s", e, exc_info=True)
+                logger.error("Transcription error: %s", e)
                 enriched_parts.append(self._untranscribed_audio_note(path))
 
         if enriched_parts:
@@ -318,7 +318,7 @@ class GatewayInboundTranscriptionMixin:
             )
             return enriched_text or text, transcripts
         except Exception as trans_exc:
-            logger.warning("%s transcription failed: %s", log_context, trans_exc, exc_info=True)
+            logger.warning("%s transcription failed: %s", log_context, trans_exc)
             return text, []
 
     _EMPTY_TEXT_PLACEHOLDER = "(The user sent a message with no text content)"
@@ -332,7 +332,7 @@ class GatewayInboundTranscriptionMixin:
 
     @staticmethod
     def _agent_audio_path(path: str) -> str:
-        from tools.credential_files import to_agent_visible_cache_path
+        from terminal_backends.credential_files import to_agent_visible_cache_path
         return to_agent_visible_cache_path(os.path.abspath(path))
 
     @classmethod
@@ -349,7 +349,7 @@ async def transcribe_one_clip(path: str, transcribe_audio=None, transcribe_audio
     """``(transcript_or_None, note)`` for one clip via configured STT with local fallback. Also the
     adapters' group mention gate (``gateway.platforms.helpers.spoken_mention_clips``)."""
     if transcribe_audio is None:
-        from tools.transcription_tools import transcribe_audio, transcribe_audio_local_fallback
+        from speech.transcription.transcriber import transcribe_audio, transcribe_audio_local_fallback
     result = await asyncio.to_thread(transcribe_audio, path, None, "gateway")
     if not result.get("success"):
         fallback = await asyncio.to_thread(transcribe_audio_local_fallback, path)

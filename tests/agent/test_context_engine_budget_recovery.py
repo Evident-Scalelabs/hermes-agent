@@ -78,8 +78,8 @@ def agent(tmp_path):
         "parameters": {"type": "object", "properties": {"query": {"type": "string"}}},
     }}]
     with (
-        patch("model_tools.get_tool_definitions", return_value=tools),
-        patch("model_tools.check_toolset_requirements", return_value={}),
+        patch("tools.schemas.get_tool_definitions", return_value=tools),
+        patch("tools.schemas.check_toolset_requirements", return_value={}),
         patch("agent.process_bootstrap.OpenAI"),
         patch("agent.model_metadata.get_model_context_length", return_value=200_000),
         patch("agent.context_compressor.get_model_context_length", return_value=200_000),
@@ -120,7 +120,7 @@ def test_plugin_turn_compacts_past_cap_only_after_provider_confirmed_recovery(
         {"type": "image_url", "image_url": {"url": IMAGE, "detail": "high"}}
         for _ in range(image_count)
     ]
-    with patch("model_tools.handle_function_call", return_value=json.dumps({"evidence": "x" * 60_000})):
+    with patch("tools.calls.handle_function_call", return_value=json.dumps({"evidence": "x" * 60_000})):
         result = agent.run_conversation(ask)
 
     assert result["completed"] is True

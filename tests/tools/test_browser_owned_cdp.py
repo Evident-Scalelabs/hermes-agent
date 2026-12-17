@@ -61,7 +61,7 @@ def test_real_cdp_tasks_own_tabs_supervisors_and_daemons(monkeypatch):
         chrome_path = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
     if not chrome_path or not shutil.which('agent-browser'):
         pytest.skip('Chrome and pinned agent-browser must be installed')
-    from tools.browser_supervisor import SUPERVISOR_REGISTRY
+    from browser.supervisor import SUPERVISOR_REGISTRY
     from hermes_constants import set_hermes_home_override, reset_hermes_home_override
 
     # Short paths also fit macOS's 103-byte Unix socket limit.
@@ -112,7 +112,7 @@ def test_real_cdp_tasks_own_tabs_supervisors_and_daemons(monkeypatch):
             from threading import Thread
             from PIL import Image
             from tools.registry import registry
-            from tools.url_safety import _reset_allow_private_cache
+            from utils.url_safety import _reset_allow_private_cache
             monkeypatch.setenv('HERMES_ALLOW_PRIVATE_URLS', 'true')
             _reset_allow_private_cache()
             monkeypatch.setattr('tools.vision_tools._should_use_native_vision_fast_path', lambda: True)
@@ -167,7 +167,7 @@ os._exit(0)
             assert child_info['_cdp_target_id'] not in json.dumps(tabs), tabs
             assert session.run_browser_command('owner-b', 'eval', ['document.title'])['data']['result'] == 'owner-b'
             with monkeypatch.context() as interrupted:
-                interrupted.setattr('tools.interrupt.is_interrupted', lambda: True)
+                interrupted.setattr('tools.context.is_interrupted', lambda: True)
                 lifecycle.cleanup_browser('owner-a')
             assert session.run_browser_command('owner-b', 'eval', ['document.title'])['data']['result'] == 'owner-b'
             assert SUPERVISOR_REGISTRY.get('owner-a') is None

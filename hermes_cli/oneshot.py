@@ -152,7 +152,7 @@ def _configured_mcp_servers() -> tuple[set[str], set[str]]:
     """``(enabled, disabled)`` MCP server names from config; both empty on any error."""
     try:
         from hermes_cli.config import read_raw_config
-        from tools.mcp_tool_common import mcp_server_enabled
+        from tools.mcp.models import mcp_server_enabled
 
         cfg = read_raw_config()
         mcp_servers = cfg.get("mcp_servers") if isinstance(cfg.get("mcp_servers"), dict) else {}
@@ -175,7 +175,7 @@ def _validate_explicit_toolsets(toolsets: object = None) -> tuple[list[str] | No
         return None, None
 
     try:
-        from toolsets import validate_toolset
+        from tools.toolsets import validate_toolset
     except Exception as exc:
         logging.debug("oneshot toolset validation failed", exc_info=True)
         return None, f"hermes -z: failed to validate --toolsets: {exc}\n"
@@ -353,17 +353,14 @@ def run_oneshot(
     return exit_code
 
 
-def _create_session_db_for_oneshot():
-    """Best-effort SessionDB — oneshot bypasses ``HermesCLI._init_agent()``, so it must wire the
-    SQLite store itself or ``session_search`` is advertised but always unavailable. The registry
-    handle is the one in-process tools (delegation, goals) acquire during the run, so the process
-    holds one writer; ``_close_agent``'s ``close()`` releases the refcount."""
-    try:
-        from hermes_state_registry import acquire
+def _open_oneshot_store():
+    """Share the active profile's writer with the agent and its in-process tools."""
+    from persistence_assembly import open_persistence, profile_scope
 
-        return acquire()
-    except Exception as exc:
-        logging.debug("SQLite session store not available for oneshot mode: %s", exc, exc_info=True)
+    try:
+        return open_persistence(profile_scope(), eager=True)
+    except Exception:
+        logging.warning("Session store unavailable for managed run", exc_info=True)
         return None
 
 
@@ -447,7 +444,7 @@ def _resolve_model_and_provider(cfg: dict, model: Optional[str], provider: Optio
     return choice
 
 
-def _load_resume_target(session_db, resume: Optional[str]) -> tuple[Optional[str], list, Optional[dict]]:
+def _load_resume_target(store, resume: Optional[str]) -> tuple[Optional[str], list, Optional[dict]]:
     """Resolve ``resume`` to ``(session_id, conversation_history, session_meta)`` for a oneshot turn.
 
     Follows the same contract as the interactive CLI resume: compression-chain redirect via
@@ -467,27 +464,24 @@ def _load_resume_target(session_db, resume: Optional[str]) -> tuple[Optional[str
     """
     if not resume:
         return None, [], None
-    from agent.agent_init_session import stand_in_interface
-    store = stand_in_interface(session_db)
     if store is None:
         raise RuntimeError(f"cannot resume session {resume}: session store unavailable")
-    # The SessionDB stand-in carries only plugin-guide methods; resume reads go through its storage interface.
     from hermes_cli.gateway_session_store import SurfaceLabelReader
     reader = SurfaceLabelReader(store)
     resolved = reader.resolve_resume_session_id(resume) or resume
-    session_meta = session_db.get_session(resolved)
+    session_meta = reader.get_session(resolved)
     if not session_meta:
         raise RuntimeError(f"session not found: {resume}")
     # A Kanban worker transcript resumes only through a dispatcher-owned run (#68779): a
     # quiet one-shot resume would be a write-capable process the board cannot observe.
     from hermes_cli.kanban_resume_guard import kanban_resume_refusal
-    if (kanban_refusal := kanban_resume_refusal(session_db, resolved, persistence=store)) is not None:
+    if (kanban_refusal := kanban_resume_refusal(None, resolved, persistence=store)) is not None:
         raise RuntimeError(f"cannot resume session {resume}: {kanban_refusal}")
     reader.assert_resume_safe(resolved, tip_only=True)
     restored, _display = reader.get_resume_conversations(resolved)
     history = [m for m in restored if m.get("role") != "session_meta"]
     try:
-        session_db.reopen_session(resolved)
+        store.sessions.reopen(resolved)
     except Exception:
         logging.debug("reopen_session failed for resumed one-shot session %s", resolved, exc_info=True)
     return resolved, history, session_meta
@@ -542,56 +536,49 @@ def _run_agent(
     # Resume resolves BEFORE the runtime provider: the session's stored model/route must
     # replace the ambient config (see _apply_stored_session_runtime) and the ended row must
     # be reopened before the agent can stamp a new lifecycle boundary.
-    session_db = _create_session_db_for_oneshot()
-    resume_sid, conversation_history, resume_meta = _load_resume_target(session_db, resume)
-    choice = _apply_stored_session_runtime(choice, resume_meta, explicit_model=bool((model or "").strip()))
-    # Resolution-time fallback (#81209): a quota-exhausted/expired primary raises AuthError here, before
-    # AIAgent (and its mid-session ``fallback_model`` wiring) exists, so walk the chain like the gateway.
-    runtime, fallback_entry = resolve_runtime_with_fallback(
-        cfg,
-        requested=choice.provider,
-        target_model=choice.model or None,
-        explicit_base_url=choice.base_url,
-        explicit_api_key=choice.api_key,
-    )
-    if fallback_entry is not None:
-        # The chosen entry names the model that will be sent; the primary's stored api_mode no longer applies.
-        choice = dataclasses.replace(choice, model=fallback_entry["model"], provider=runtime.get("provider"),
-                                     api_mode=None)
-    if choice.api_mode:
-        runtime["api_mode"] = choice.api_mode
-
-    from hermes_constants import parse_reasoning_effort, resolve_reasoning_config
-
-    reasoning_config = resolve_reasoning_config(cfg, choice.model)
-    if reasoning is not None and str(reasoning).strip():
-        parsed_reasoning = parse_reasoning_effort(reasoning)
-        if parsed_reasoning is None:
-            logging.warning("Unknown --reasoning '%s', keeping the configured level", reasoning)
-        else:
-            reasoning_config = parsed_reasoning
-
-    # sorted() gives stable ordering for config-derived sets; explicit values preserve user order.
-    toolsets_list = _normalize_toolsets(toolsets)
-    if toolsets_list is None and use_config_toolsets:
-        toolsets_list = sorted(_get_platform_tools(cfg, "cli"))
-
-    # Oneshot builds AIAgent directly, bypassing cli.py's MCP background discovery and
-    # _init_agent's wait, so the construction-time tool snapshot would miss late MCP servers.
-    # Idempotent start + bounded wait with the single-query bound (there is no later turn).
-    # Ensure MCP tools are discovered before building the agent. This helper starts discovery if needed
-    # (idempotent) and bounded-waits with the larger single-query bound (default 15s) because there is only
-    # ONE turn and no between-turns late-binding refresh (#38448).
-    from hermes_cli.mcp_startup import ensure_mcp_discovery_before_agent_build
-
-    ensure_mcp_discovery_before_agent_build(logger=logging.getLogger(__name__), single_query=True)
-
-    skills_prompt = _build_preloaded_skills_prompt(skills)
-
-    # The try spans agent construction (not just ``chat``) so the store is always closed, even when
-    # ``AIAgent(...)`` raises — the one-shot exit path hard-exits via os._exit and skips finalizers.
+    session_db = _open_oneshot_store()
     agent = relay_session_id = None
     try:
+        resume_sid, conversation_history, resume_meta = _load_resume_target(session_db, resume)
+        choice = _apply_stored_session_runtime(choice, resume_meta, explicit_model=bool((model or "").strip()))
+        # Resolution-time fallback (#81209): a quota-exhausted/expired primary raises AuthError here, before
+        # AIAgent (and its mid-session ``fallback_model`` wiring) exists, so walk the chain like the gateway.
+        runtime, fallback_entry = resolve_runtime_with_fallback(
+            cfg,
+            requested=choice.provider,
+            target_model=choice.model or None,
+            explicit_base_url=choice.base_url,
+            explicit_api_key=choice.api_key,
+        )
+        if fallback_entry is not None:
+            # The chosen entry names the model that will be sent; the primary's stored api_mode no longer applies.
+            choice = dataclasses.replace(choice, model=fallback_entry["model"], provider=runtime.get("provider"),
+                                         api_mode=None)
+        if choice.api_mode:
+            runtime["api_mode"] = choice.api_mode
+
+        from hermes_constants import parse_reasoning_effort, resolve_reasoning_config
+
+        reasoning_config = resolve_reasoning_config(cfg, choice.model)
+        if reasoning is not None and str(reasoning).strip():
+            parsed_reasoning = parse_reasoning_effort(reasoning)
+            if parsed_reasoning is None:
+                logging.warning("Unknown --reasoning '%s', keeping the configured level", reasoning)
+            else:
+                reasoning_config = parsed_reasoning
+
+        # sorted() gives stable ordering for config-derived sets; explicit values preserve user order.
+        toolsets_list = _normalize_toolsets(toolsets)
+        if toolsets_list is None and use_config_toolsets:
+            toolsets_list = sorted(_get_platform_tools(cfg, "cli"))
+
+        # Wait for MCP discovery before the only turn snapshots the available tools.
+        from hermes_cli.mcp_startup import ensure_mcp_discovery_before_agent_build
+
+        ensure_mcp_discovery_before_agent_build(logger=logging.getLogger(__name__), single_query=True)
+
+        skills_prompt = _build_preloaded_skills_prompt(skills)
+
         agent = AIAgent(
             api_key=runtime.get("api_key"),
             base_url=runtime.get("base_url"),
@@ -602,7 +589,7 @@ def _run_agent(
             enabled_toolsets=toolsets_list,
             quiet_mode=True,
             platform="cli",
-            session_db=session_db,
+            persistence=session_db,
             session_id=resume_sid,
             credential_pool=runtime.get("credential_pool"),
             fallback_model=get_fallback_chain(cfg) or None,
@@ -648,7 +635,7 @@ def _linger_for_background_completions() -> None:
     # agent.close(): close() calls process_registry.kill_all(task_id) and the dying parent owns the
     # children's stdout pipes, so exiting now destroys in-flight deliveries — including Bot Mode handoff
     # replies dispatched from a short-lived recipient (#90879).
-    from tools.process_registry import process_registry
+    from terminal_backends.process_registry import process_registry
 
     process_registry.wait_for_pending_completions(None)
 

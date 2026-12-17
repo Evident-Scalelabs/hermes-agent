@@ -110,6 +110,28 @@ class TestAutocompleteDevicePaths:
         assert files == ["real.txt"]
 
 
+class TestBrowserScreenshotPathRegex:
+    """#83884 — Windows drive-letter screenshot paths must be detected."""
+
+    def _re(self):
+        from tools.browser_use_cli import _IMAGE_PATH_RE
+
+        return _IMAGE_PATH_RE
+
+    def test_windows_backslash_path(self):
+        m = self._re().findall(r"Saved screenshot to C:\Users\u\shots\page.png done")
+        assert m == [r"C:\Users\u\shots\page.png"]
+
+    def test_windows_forward_slash_path(self):
+        m = self._re().findall("shot: C:/Users/u/shots/page.jpeg")
+        assert m == ["C:/Users/u/shots/page.jpeg"]
+
+    def test_posix_path_still_matches(self):
+        m = self._re().findall("wrote /tmp/bu-task/shot.webp")
+        assert m == ["/tmp/bu-task/shot.webp"]
+
+    def test_plain_words_do_not_match(self):
+        assert self._re().findall("no images here, just prose.png-like text /x") == []
 
 
 class TestSkillHashSymmetry:
@@ -176,7 +198,7 @@ class TestLineEndingPreservation:
     """
 
     def test_write_file_preserves_lf_on_overwrite(self, tmp_path):
-        from tools.file_tools import write_file_tool
+        from tools.builtin.files.tool import write_file_tool
         import json
 
         p = tmp_path / "mod.py"
@@ -186,7 +208,7 @@ class TestLineEndingPreservation:
         assert b"\r\n" not in p.read_bytes()
 
     def test_patch_preserves_lf_multiline(self, tmp_path):
-        from tools.file_tools import patch_tool
+        from tools.builtin.files.tool import patch_tool
         import json
 
         p = tmp_path / "mod.py"
@@ -201,7 +223,7 @@ class TestLineEndingPreservation:
         assert b"return 100" in data
 
     def test_patch_preserves_crlf_file(self, tmp_path):
-        from tools.file_tools import patch_tool
+        from tools.builtin.files.tool import patch_tool
         import json
 
         p = tmp_path / "mod.py"

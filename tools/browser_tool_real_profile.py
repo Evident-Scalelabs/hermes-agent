@@ -26,7 +26,7 @@ def _terminate_real_profile_chrome() -> None:
     """Terminate real-browser processes launched for real-profile sessions (idempotent, atexit-safe);
     agent-browser only ATTACHED to them, so its own session cleanup never kills them."""
     from hermes_cli.process_identity import stop_owned_group_survivors
-    from tools.browser_lightpanda import _terminate
+    from browser.lightpanda import _terminate
     _bt = _origin()
     while _bt._real_profile_chrome_procs:
         proc = _bt._real_profile_chrome_procs.pop()
@@ -36,7 +36,7 @@ def _terminate_real_profile_chrome() -> None:
 
 def _cdp_http_ready(http_cdp: str) -> bool:
     """True when an ``http://host:port`` CDP discovery root answers."""
-    from tools.browser_lightpanda import _cdp_ready
+    from browser.lightpanda import _cdp_ready
     return _cdp_ready(http_cdp, timeout=1.0)
 
 

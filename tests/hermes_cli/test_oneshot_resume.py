@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import pytest
 
+from persistence_assembly import open_persistence, profile_scope
+
 from hermes_state import SessionDB
 from hermes_cli.oneshot import (
     _apply_stored_session_runtime,
@@ -35,8 +37,8 @@ class TestLoadResumeTarget:
     def test_no_resume_is_a_noop(self, tmp_path):
         db = _db_with_session(tmp_path, "s1")
         try:
-            assert _load_resume_target(db, None) == (None, [], None)
-            assert _load_resume_target(db, "") == (None, [], None)
+            assert _load_resume_target(db._store, None) == (None, [], None)
+            assert _load_resume_target(db._store, "") == (None, [], None)
         finally:
             db.close()
 
@@ -50,7 +52,7 @@ class TestLoadResumeTarget:
         db = _db_with_session(tmp_path, "s1")
         try:
             with pytest.raises(RuntimeError, match="session not found: missing-sid"):
-                _load_resume_target(db, "missing-sid")
+                _load_resume_target(db._store, "missing-sid")
         finally:
             db.close()
 
@@ -61,7 +63,7 @@ class TestLoadResumeTarget:
                       ("assistant", "I've noted the secret word: ZEBRA42.")],
         )
         try:
-            sid, history, meta = _load_resume_target(db, "s1")
+            sid, history, meta = _load_resume_target(db._store, "s1")
             assert sid == "s1"
             assert [m["role"] for m in history] == ["user", "assistant"]
             assert history[0]["content"] == "Remember the secret word ZEBRA42"
@@ -76,7 +78,7 @@ class TestLoadResumeTarget:
         # leaving the freshly created titled session empty (review on #105957).
         db = _db_with_session(tmp_path, "s1")
         try:
-            sid, history, meta = _load_resume_target(db, "s1")
+            sid, history, meta = _load_resume_target(db._store, "s1")
             assert sid == "s1"
             assert history == []
             assert meta["id"] == "s1"
@@ -91,7 +93,7 @@ class TestLoadResumeTarget:
         db.create_session(session_id="child", source="cli", parent_session_id="parent")
         db.append_message("child", "user", content="hi")
         try:
-            sid, history, _meta = _load_resume_target(db, "parent")
+            sid, history, _meta = _load_resume_target(db._store, "parent")
             assert sid == "child"
             assert [m["role"] for m in history] == ["user"]
         finally:
@@ -106,7 +108,7 @@ class TestLoadResumeTarget:
         row = db.get_session("s1")
         assert row["ended_at"] is not None and row["end_reason"] == "agent_close"
         try:
-            sid, _history, _meta = _load_resume_target(db, "s1")
+            sid, _history, _meta = _load_resume_target(db._store, "s1")
             assert sid == "s1"
             reopened = db.get_session("s1")
             assert reopened["ended_at"] is None
@@ -205,7 +207,7 @@ class TestRunAgentResumeRuntime:
             def close(self):
                 pass
 
-        monkeypatch.setattr(oneshot_mod, "_create_session_db_for_oneshot", lambda: db)
+        monkeypatch.setattr(oneshot_mod, "_open_oneshot_store", lambda: open_persistence(profile_scope(home=tmp_path)))
         monkeypatch.setattr("hermes_cli.config.load_config", lambda: {"model": {"default": "ambient-model", "provider": "openrouter"}})
         monkeypatch.setattr(
             "hermes_cli.runtime_provider.resolve_runtime_provider",
@@ -246,7 +248,7 @@ class TestRunAgentResumeRuntime:
             def close(self):
                 pass
 
-        monkeypatch.setattr(oneshot_mod, "_create_session_db_for_oneshot", lambda: db)
+        monkeypatch.setattr(oneshot_mod, "_open_oneshot_store", lambda: open_persistence(profile_scope(home=tmp_path)))
         monkeypatch.setattr("hermes_cli.config.load_config", lambda: {"model": {"default": "ambient-model", "provider": "openrouter"}})
         monkeypatch.setattr(
             "hermes_cli.runtime_provider.resolve_runtime_provider",

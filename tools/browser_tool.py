@@ -19,7 +19,7 @@ import threading
 import time
 from typing import Dict, Any, Optional, Union
 from pathlib import Path
-from agent.redact import redact_cdp_url
+from agent.redaction.cdp_path import redact_cdp_url
 from hermes_constants import get_hermes_home, hermes_home_key
 from utils import env_int
 from hermes_cli.config import DEFAULT_CONFIG, cfg_get
@@ -50,7 +50,7 @@ def _build_browser_env() -> dict:
     profile's secret scope, never ``os.environ``: under multiplex that holds the LAUNCH profile's
     Browserbase/Firecrawl keys, and a served profile's browser must run on its own (or none)."""
     from agent.secret_scope import current_secret_scope, get_secret, serves_routed_profile
-    from tools.environments.local import served_profile_child_env
+    from terminal_backends.local import served_profile_child_env
 
     from agent.proxy_bypass import add_loopback_no_proxy
 
@@ -69,7 +69,7 @@ def _build_browser_env() -> dict:
     # Headed Chromium opens on this profile's Bot Desktop when one is running (human can take it over). Pure: this
     # builder also serves the npx cache warmer, the Chromium auto-installer and the Lightpanda engine, none of which
     # may bring a screen up — the auto-start hook lives at the headed Chromium spawn sites (browser_tool_session).
-    from tools.bot_desktop.runtime import desktop_env as _bot_desktop_env
+    from bots.desktop.runtime import desktop_env as _bot_desktop_env
     env = add_loopback_no_proxy(_bot_desktop_env(env))
     # Chrome puts its SingletonSocket under $TMPDIR; a deep scratch dir overflows the AF_UNIX
     # path cap and Chrome dies at startup ("Socket path too long"), so browsers get the short root.
@@ -77,38 +77,15 @@ def _build_browser_env() -> dict:
     return env
 
 
-try:
-    from tools.website_policy import check_website_access
-except Exception:
-    check_website_access = lambda url: None
-
-try:
-    from tools.url_safety import (
-        _is_declared_fake_ip,
-        is_safe_url as _is_safe_url,
-        is_always_blocked_url as _is_always_blocked_url,
-        normalize_url_for_request as _normalize_url_for_request,
-    )
-except Exception:
-    _is_declared_fake_ip = lambda ip: False
-    _is_safe_url = lambda url: False
-    _is_always_blocked_url = lambda url: True
-    _normalize_url_for_request = lambda url: url
-# Browser-provider ABC + registry; per-vendor providers live under
-# ``plugins/browser/<vendor>/``. The dispatcher consults the registry. See #25214.
+from tools.website_policy import check_website_access
+from utils.url_safety import (
+    _is_declared_fake_ip,
+    is_safe_url as _is_safe_url,
+    is_always_blocked_url as _is_always_blocked_url,
+    normalize_url_for_request as _normalize_url_for_request,
+)
 from agent.browser_provider import BrowserProvider
-try:
-    from agent.browser_registry import registry_generation as _browser_registry_generation
-except ImportError:
-    # Isolated compat tests install a minimal ``agent.browser_registry`` stub
-    # with only ``get_provider``; no mutable registry → constant generation.
-    def _browser_registry_generation(*, scope=None):
-        return (0, 0)
-# Optional backend: the Browser Use CLI.
-try:
-    from tools.browser_use_cli import is_browser_use_cli_mode as _is_browser_use_cli_mode
-except ImportError:
-    _is_browser_use_cli_mode = lambda: False
+from agent.browser_registry import registry_generation as _browser_registry_generation
 
 logger = logging.getLogger(__name__)
 
@@ -841,7 +818,7 @@ def browser_snapshot(
     # Merge supervisor state (pending dialogs + frame tree) when a CDP supervisor is
     # attached. See website/docs/developer-guide/browser-supervisor.md.
     try:
-        from tools.browser_supervisor import SUPERVISOR_REGISTRY  # type: ignore[import-not-found]
+        from browser.supervisor import SUPERVISOR_REGISTRY  # type: ignore[import-not-found]
         _supervisor = SUPERVISOR_REGISTRY.get(effective_task_id)
         if _supervisor is not None:
             _sv_snap = _supervisor.snapshot()
@@ -1036,7 +1013,7 @@ def _eval_supervisor_fast_path(effective_task_id: str, expression: str) -> Optio
     JS-side exception — NOT retried via subprocess, that would just reproduce it slower);
     None to fall through to the subprocess path."""
     try:
-        from tools.browser_supervisor import SUPERVISOR_REGISTRY  # type: ignore[import-not-found]
+        from browser.supervisor import SUPERVISOR_REGISTRY  # type: ignore[import-not-found]
         supervisor = SUPERVISOR_REGISTRY.get(effective_task_id)
         if supervisor is None:
             return None
