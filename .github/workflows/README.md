@@ -1,5 +1,11 @@
 # GitHub Actions workflows
 
+> **Evident fork (verified 2026-12-17):** GitHub Actions is disabled for `Evident-Scalelabs/hermes-agent`
+> (`gh api repos/Evident-Scalelabs/hermes-agent/actions/permissions` returns `enabled: false`), so none
+> of these workflows run here; the definitions are upstream's, kept to ease syncs. Verification is
+> local (`scripts/run_tests.sh`). Evident's carried changes and sync notes are not in this repository:
+> they live in the template's [`docs/UPSTREAM_SYNC.md`](https://github.com/Evident-Scalelabs/hermes-agent-template/blob/main/docs/UPSTREAM_SYNC.md).
+
 This directory has 47 workflow files. Most of them are **reusable workflows**
 (`on: workflow_call`). They never start on their own; an entry-point workflow
 calls them. This README covers what starts each workflow, which jobs it skips
