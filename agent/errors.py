@@ -14,3 +14,11 @@ class MoAPresetNotFoundError(ValueError):
 class InvalidProviderResponseError(RuntimeError):
     """An HTTP-200 answer with no usable ``choices[0].message``: the route cannot answer this request.
     The provider's own ``error`` object, when the body carried one, rides ``provider_error``."""
+
+
+def is_host_thread_exhaustion(error: BaseException) -> bool:
+    # CPython raises this locally when pthread creation fails. Do not interpret
+    # a provider's HTTP error body containing the same words as a host failure.
+    return isinstance(error, RuntimeError) and not hasattr(error, "status_code") and str(error).lower() in {
+        "can't start new thread", "cannot start new thread",
+    }

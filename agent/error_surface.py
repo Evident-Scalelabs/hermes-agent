@@ -318,7 +318,8 @@ def build_error_surface_from_exception(
         message = str(exc) or type(exc).__name__
         if _disk_full(exc):
             return _surface(LAYER_DISK, "disk_full", False, provider, model)
-        from agent.error_classifier import classify_api_error, is_host_thread_exhaustion
+        from agent.error_classifier import classify_api_error
+        from agent.errors import is_host_thread_exhaustion
 
         if is_host_thread_exhaustion(exc):
             return _surface(LAYER_GATEWAY, "host_resource_exhausted", False, provider, model)

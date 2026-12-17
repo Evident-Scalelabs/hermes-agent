@@ -553,17 +553,15 @@ class RunningFakeHttpMcpServer:
                 cfg_kwargs["ssl_cert_reqs"] = self.ssl_cert_reqs
         config = uvicorn.Config(wrapped, **cfg_kwargs)
         if self.ssl_certfile and self.ssl_ca_certs:
-            # truststore's macOS verifier checks peers as servers. This fixture is
-            # the server and must validate the clientAuth EKU against its own CA.
+            # truststore's macOS verifier checks peers as servers. Let uvicorn build
+            # its server context with stdlib TLS so it checks the clientAuth EKU
+            # against the fixture CA. Restore the client environment before startup.
             import ssl
+            from unittest.mock import patch
             from agent.ssl_verify import _stdlib_ssl_context_class
 
-            config.load()
-            server_context = _stdlib_ssl_context_class()(ssl.PROTOCOL_TLS_SERVER)
-            server_context.load_cert_chain(self.ssl_certfile, self.ssl_keyfile)
-            server_context.load_verify_locations(cafile=self.ssl_ca_certs)
-            server_context.verify_mode = self.ssl_cert_reqs if self.ssl_cert_reqs is not None else ssl.CERT_REQUIRED
-            config.ssl = server_context
+            with patch.object(ssl, "SSLContext", _stdlib_ssl_context_class()):
+                config.load()
         self._server = uvicorn.Server(config)
 
         def _serve() -> None:

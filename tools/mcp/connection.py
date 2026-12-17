@@ -1512,7 +1512,7 @@ def _ensure_mcp_sdk() -> bool:
         if sse_client is None:
             # MCP 2.3's legacy client hardcodes the 1 MiB helper default. Only clients
             # created by this transport should get Hermes's larger evidence budget.
-            from mcp.shared._httpx_utils import sse_within_origin
+            sse_within_origin = _import_with_deadlock_retry("mcp.shared._httpx_utils").sse_within_origin
 
             def _budgeted_sse(client, url, **kwargs):
                 if getattr(client, "_hermes_sse", False):

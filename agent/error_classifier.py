@@ -16,23 +16,16 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, Iterator, Optional, Sequence
 
+from agent.errors import is_host_thread_exhaustion
 from agent.retry_utils import reset_delay_from_message
 
 logger = logging.getLogger(__name__)
 
-# Synthetic code for the OpenAI SDK rejecting a provider's SSE ``data:`` field
-# before any completion chunk arrives; distinct from generic JSON parse errors.
+# Distinguish a non-JSON SSE frame from a legal empty keepalive. Only an
+# empty frame calls for a non-streaming retry (see chat_completion_helpers).
 PROVIDER_STREAM_NON_JSON_ERROR_CODE = "provider_stream_non_json_data"
-
-# Same rejection with an EMPTY payload: the frame carried no ``data`` at all (``data:`` /
-# ``event: ping`` / ``id:`` with no content). Per the SSE spec those are legal keepalives /
-# no-ops, not malformed payloads — a degraded gateway answers every streaming request with
-# them, so the session switches to non-streaming instead of re-streaming into the same
-# window. See ``chat_completion_helpers._maybe_disable_streaming``.
 PROVIDER_STREAM_EMPTY_FRAME_ERROR_CODE = "provider_stream_empty_frame"
 
-
-# ── Error taxonomy ──────────────────────────────────────────────────────
 
 class FailoverReason(enum.Enum):
     """Why an API call failed — determines recovery strategy."""
@@ -1194,14 +1187,6 @@ def _by_transport(c: _Ctx) -> Optional[Verdict]:
     transport = (c.error_type in _TRANSPORT_ERROR_TYPES or any(m in c.error_type for m in _TRANSPORT_TYPE_MARKERS)
                  or isinstance(c.error, (TimeoutError, ConnectionError, OSError)))
     return _V_TIMEOUT if transport else None
-
-
-def is_host_thread_exhaustion(error: BaseException) -> bool:
-    # CPython raises this locally when pthread creation fails. Do not interpret
-    # a provider's HTTP error body containing the same words as a host failure.
-    return isinstance(error, RuntimeError) and not hasattr(error, "status_code") and str(error).lower() in {
-        "can't start new thread", "cannot start new thread",
-    }
 
 
 def _by_host_resource(c: _Ctx) -> Optional[Verdict]:
