@@ -14,6 +14,7 @@ import uuid
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
+from browser import desktop_profile, launcher
 from hermes_cli._subprocess_compat import windows_hide_flags
 from hermes_constants import hermes_home_key
 from tools.browser_tool_origin import origin as _bt
@@ -866,8 +867,6 @@ def _bot_desktop_attach_port(session_info: dict[str, Any]) -> Optional[int]:
     """DevTools port of a human-started Chromium on the Bot Desktop's shared profile, else ``None``."""
     if not _shares_bot_desktop_browser(session_info):
         return None
-    from browser import desktop_profile, launcher
-
     instance = launcher.running_instance(str(desktop_profile.profile_dir()))
     return instance[0] if instance else None
 
