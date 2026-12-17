@@ -4,6 +4,8 @@ import json
 
 import pytest
 
+from persistence_assembly import open_persistence, profile_scope
+
 from hermes_cli import oneshot
 
 
@@ -55,7 +57,7 @@ def test_managed_runner_ledger_reads_auxiliary_usage_through_agent_storage(monke
         def close(self):
             pass
 
-    monkeypatch.setattr(oneshot, "_create_session_db_for_oneshot", lambda: db)
+    monkeypatch.setattr(oneshot, "_open_oneshot_store", lambda: open_persistence(profile_scope(home=tmp_path)))
     monkeypatch.setattr("hermes_cli.config.load_config", lambda: {"model": {"default": "m", "provider": "openrouter"}})
     monkeypatch.setattr("hermes_cli.runtime_provider.resolve_runtime_provider",
                         lambda **_kw: {"api_key": "k", "base_url": None, "provider": "openrouter",

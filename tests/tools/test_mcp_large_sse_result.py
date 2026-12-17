@@ -7,12 +7,13 @@ import httpx2
 import pytest
 from mcp import ClientSession
 
-from tools.mcp_tool import MCPServerTask
+from tools.mcp.connection import MCPServerTask, _ensure_mcp_sdk
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("transport", ["streamable-http", "sse"])
 async def test_large_tool_result_survives_sdk_event_decoding(monkeypatch, transport):
+    assert _ensure_mcp_sdk()
     text = "evidence " * 150_000  # Above the SDK's 1 MiB default, below Hermes's wire cap.
     send, receive = anyio.create_memory_object_stream(8)
 
@@ -48,7 +49,7 @@ async def test_large_tool_result_survives_sdk_event_decoding(monkeypatch, transp
         return httpx2.Response(200, headers={"content-type": "text/event-stream"}, content=event)
 
     monkeypatch.setattr(httpx2, "AsyncHTTPTransport", lambda **kwargs: httpx2.MockTransport(handle))
-    monkeypatch.setattr("tools.mcp_tool_transport._mcp_proxy_mounts", lambda *args: None)
+    monkeypatch.setattr("tools.mcp.transport._mcp_proxy_mounts", lambda *args: None)
     task = MCPServerTask("large-evidence")
     arguments = ("http://localhost/mcp", {}, 5.0, True, None, None, False)
     context = (task._sse_transport(*arguments) if transport == "sse" else

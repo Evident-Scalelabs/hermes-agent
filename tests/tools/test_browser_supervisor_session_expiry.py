@@ -6,7 +6,8 @@ import threading
 import pytest
 import websockets
 
-from tools import browser_supervisor, browser_tool, browser_tool_cdp, browser_tool_lifecycle
+from browser import supervisor as browser_supervisor
+from tools import browser_tool, browser_tool_cdp, browser_tool_lifecycle
 
 
 @pytest.mark.parametrize("drop_with_error", [False, True])
@@ -56,7 +57,7 @@ def test_provider_expiry_stops_supervisor_without_redial(monkeypatch, caplog, dr
     monkeypatch.setattr(browser_supervisor.CDPSupervisor, "_read_loop", read)
     monkeypatch.setattr(browser_supervisor.asyncio, "sleep", fast_sleep)
 
-    with caplog.at_level("WARNING", logger="tools.browser_supervisor"):
+    with caplog.at_level("WARNING", logger="browser.supervisor"):
         browser_tool_cdp._ensure_cdp_supervisor("expiring-task")
         supervisor = registry.get("expiring-task")
         assert supervisor is not None

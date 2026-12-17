@@ -60,7 +60,8 @@ def test_existing_local_and_cloud_identity_uses_native_binding_without_cli(nativ
 
 
 def test_observer_capture_is_viewport_only_and_keeps_the_native_task(native_session, monkeypatch, tmp_path):
-    from tools import browser_supervisor, browser_tool
+    from browser import supervisor as browser_supervisor
+    from tools import browser_tool
     from tools.browser_tool_capture import capture_browser_screenshot
 
     session, state, _ = native_session
@@ -95,7 +96,8 @@ def test_observer_capture_is_viewport_only_and_keeps_the_native_task(native_sess
 
 @pytest.mark.parametrize("failure", ["missing_daemon", "stale_daemon", "exited_daemon", "missing_binding"])
 def test_unavailable_native_identity_cannot_attach_or_launch(native_session, monkeypatch, tmp_path, failure):
-    from tools import browser_supervisor, browser_tool
+    from browser import supervisor as browser_supervisor
+    from tools import browser_tool
     from tools.browser_tool_capture import capture_browser_screenshot
 
     session, state, binding = native_session
@@ -121,7 +123,8 @@ def test_unavailable_native_identity_cannot_attach_or_launch(native_session, mon
 
 @pytest.mark.parametrize("change", ["binding", "daemon_generation", "endpoint"])
 def test_native_identity_change_during_capture_discards_image(native_session, monkeypatch, tmp_path, change):
-    from tools import browser_supervisor, browser_tool
+    from browser import supervisor as browser_supervisor
+    from tools import browser_tool
     from tools.browser_tool_capture import capture_browser_screenshot
 
     session, state, binding = native_session
@@ -178,7 +181,7 @@ def test_bounded_hook_reports_absolute_dispatch_deadline_before_worker_start(mon
 
 
 def test_optional_capture_admission_preserves_incompatible_full_observer(monkeypatch):
-    from tools import browser_supervisor
+    from browser import supervisor as browser_supervisor
 
     registry = browser_supervisor._SupervisorRegistry()
     stopped = []
@@ -197,7 +200,7 @@ def test_optional_capture_admission_preserves_incompatible_full_observer(monkeyp
 
 
 def test_full_observer_upgrade_stops_capture_only_concurrent_winner(monkeypatch):
-    from tools import browser_supervisor
+    from browser import supervisor as browser_supervisor
 
     registry = browser_supervisor._SupervisorRegistry()
     stopped = []

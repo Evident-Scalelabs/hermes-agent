@@ -26,10 +26,10 @@ def expand_local_tool_batches(tool_calls: list, *, provider_data: dict | None = 
             continue
         try:
             args = call.function.arguments
-            args = json.loads(args) if isinstance(args, str) else args
+            args = json.loads(args, strict=False) if isinstance(args, str) else args
             entries = args.get("calls")
             if isinstance(entries, str):
-                entries = json.loads(entries)
+                entries = json.loads(entries, strict=False)
             if isinstance(entries, dict):
                 entries = [entries]
         except (TypeError, ValueError, AttributeError):

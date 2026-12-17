@@ -149,4 +149,3 @@ def _enforce_browser_eval_policy(expression: str) -> Optional[str]:
             "enabled. Use browser_snapshot/browser_get_images/browser_console "
             "without expression for normal inspection, or set "
             "browser.restrict_evaluate: false in config.yaml to allow programmatic evaluation.")
-

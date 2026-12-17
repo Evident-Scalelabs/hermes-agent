@@ -11,7 +11,7 @@ from hermes_cli import mcp_config
 from hermes_cli.agent_plugins import MCP_SCHEMA_V1, PLUGIN_SCHEMA_V1
 from hermes_cli.config import save_config
 from hermes_constants import get_hermes_home, reset_hermes_home_override, set_hermes_home_override
-from tools.mcp_oauth import HermesTokenStorage, _is_interactive
+from tools.mcp.auth import HermesTokenStorage, _is_interactive
 
 
 def seed_plugin(home: Path, *, auth=True, enabled=True, native=None):

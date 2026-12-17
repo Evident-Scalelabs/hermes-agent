@@ -34,8 +34,9 @@ def portable_plugin(tmp_path, monkeypatch):
 @pytest.mark.parametrize("auth", [{}, {"auth": "oauth"}])
 def test_portable_auth_reaches_native_http_client(portable_plugin, monkeypatch, auth):
     from hermes_cli.plugin_validate import validate_plugin_dir
-    from tools import mcp_oauth_manager, mcp_tool
-    from tools.mcp_tool_config import _load_mcp_config
+    from tools.mcp import connection as mcp_tool
+    from tools.mcp.auth import coordinator as mcp_oauth_manager
+    from tools.mcp.transport import _load_mcp_config
 
     url = "https://example.test/mcp"
     (portable_plugin / "mcp.json").write_text(json.dumps({

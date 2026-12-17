@@ -54,7 +54,7 @@ def capture_browser_screenshot(task_id: str, path: Path, *, timeout: float = 10.
     are ignored and cannot write the capture file or hold the CLI daemon's lock.
     """
     from tools import browser_tool_session as sessions
-    from tools.browser_supervisor import SUPERVISOR_REGISTRY
+    from browser.supervisor import SUPERVISOR_REGISTRY
     from tools.browser_tool_origin import origin as bt
     from psutil import Error as ProcessError
 

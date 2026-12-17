@@ -44,7 +44,7 @@ import json, sys, threading
 from pathlib import Path
 from types import SimpleNamespace
 from tools import browser_tool_real_profile as real_profile
-from tools.environments.local import served_profile_child_env
+from terminal_backends.local import served_profile_child_env
 
 binary, directory, profile, mode, receipt = sys.argv[1:]
 browser_env = served_profile_child_env(target_home=profile, inherit_credentials=False)

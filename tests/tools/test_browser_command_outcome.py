@@ -23,7 +23,7 @@ def test_dispatched_command_with_unknown_outcome_never_retries_or_switches_engin
     monkeypatch.setattr(sessions, "_browser_command_preflight", lambda: {"browser_cmd": "agent-browser"})
     monkeypatch.setattr(sessions, "_get_session_info", lambda owner: session)
     monkeypatch.setattr(sessions, "run_fenced_pair", lambda info, fn: fn())
-    monkeypatch.setattr("tools.interrupt.is_interrupted", lambda: False)
+    monkeypatch.setattr("tools.context.is_interrupted", lambda: False)
     dispatches = []
 
     def dispatch(owner, info, binary, command, args, timeout, override):

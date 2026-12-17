@@ -4,9 +4,8 @@ Long-term memory with knowledge graph, entity resolution, and multi-strategy ret
 
 ## Evident fork compatibility
 
-The v0.22.0 integration retains this provider and the `hindsight` PM extra
-(`hindsight-client==0.6.1`). The official catalog plugin 1.2.2 at
-`f843f173bb41f001e322cc83c917371639e47fbf` is not yet a drop-in replacement:
+The v1.0.6 integration retains this provider and the `hindsight` PM extra
+(`hindsight-client==0.6.1`). The [official catalog plugin 2.0.0](https://github.com/vectorize-io/hindsight/tree/0aca9f80ec87237756c445ac27bf9e5affdc67fe/hindsight-integrations/hermes) has different access, retention and dependency requirements.
 
 - Evident dispatch uses scoped environment settings for bank admission, deliberate
   versus automatic retention, managed-writer read-only tools, and task-focused recall.
@@ -17,7 +16,7 @@ The v0.22.0 integration retains this provider and the `hindsight` PM extra
 - Existing readers use bounded original-source recall and retention receipts that keep
   document identity on uncertain writes. The official plugin does not provide that
   tool contract.
-- The official plugin requires both client and embedded packages at `>=0.10.1,<1`;
+- The official plugin requires client `>=0.10.1,<2` and embedded `>=0.10.3,<2`.
   Evident's external-service image uses the pinned client without an embedded daemon.
 
 Revisit externalization when the same dispatch, source-attribution and write-ownership

@@ -573,7 +573,7 @@ class TestToolHandlers:
             provider._run_sync(client.aclose())
 
     def test_automatic_recall_keeps_qualified_text_without_unbounded_source_ids(self, provider):
-        from tools.hook_output_spill import DEFAULT_MAX_CHARS, spill_if_oversized
+        from agent.hook_output_spill import DEFAULT_MAX_CHARS, spill_if_oversized
         original = {"id": "observation-1", "text": "On September 24 the site announced an October 2 reopening; completion is unknown.",
                     "type": "observation", "occurred_start": "2026-09-24T00:00:00Z", "tags": ["scope:site"],
                     "source_fact_ids": [f"source-{n:08d}" for n in range(2000)]}
