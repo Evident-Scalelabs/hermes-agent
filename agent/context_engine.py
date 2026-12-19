@@ -72,6 +72,7 @@ class ContextEngine(ABC):
     threshold_tokens: int = 0
     context_length: int = 0
     compression_count: int = 0
+    awaiting_real_usage_after_compression: bool = False
     # Compaction parameters (read by run_agent.py for preflight). protect_first_n counts
     # non-system head messages kept verbatim IN ADDITION to the always-protected system
     # prompt (3 keeps the historical head shape).
@@ -173,10 +174,18 @@ class ContextEngine(ABC):
         """Cheap rough check before the API call (no real token count yet); default skips."""
         return False
 
+    def note_native_compaction_checkpoint(self) -> None:
+        """A replayable checkpoint replaces the input priced by this response.
+
+        The host clears the obsolete usage anchor on capture and consumes this
+        flag on the next provider response, even if it omits usage.
+        """
+        self.awaiting_real_usage_after_compression = True
+
     def should_defer_preflight_to_real_usage(self, rough_tokens: int) -> bool:
         """True when preflight should trust recent real usage over the noisy rough
         estimate (avoids re-compacting after a compressed request already fit)."""
-        return False
+        return self.awaiting_real_usage_after_compression
 
     def get_automatic_compaction_status_message(
         self, *, phase: str, default_message: str, **context: Any,
@@ -216,6 +225,7 @@ class ContextEngine(ABC):
         self.last_completion_tokens = 0
         self.last_total_tokens = 0
         self.compression_count = 0
+        self.awaiting_real_usage_after_compression = False
 
     def get_tool_schemas(self) -> list[dict[str, Any]]:
         """Tool schemas this engine exposes to the agent (default: none)."""
