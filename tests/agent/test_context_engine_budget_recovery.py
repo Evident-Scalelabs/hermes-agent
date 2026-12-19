@@ -154,3 +154,36 @@ def test_plugin_compaction_verdict_is_consumed_by_the_first_response(agent, firs
     )
     assert later.rearmed is False
     assert later.compression_attempts == 3
+
+
+@pytest.mark.parametrize("next_usage", [None, THRESHOLD - 1, THRESHOLD + 1])
+def test_native_checkpoint_replaces_plugin_pressure_until_next_response(agent, next_usage):
+    """The producing response priced the old transcript. Let the checkpoint reach its issuer."""
+    from agent.usage_anchor import capture_usage_anchor, set_usage_anchor
+
+    agent.api_mode = "codex_responses"
+    agent.provider = "openai-codex"
+    agent.model = "gpt-5.6-sol"
+    agent.base_url = "https://chatgpt.com/backend-api/codex"
+    agent._base_url_hostname = "chatgpt.com"
+    agent._base_url_lower = agent.base_url
+    agent.codex_responses_native_compaction = True
+    agent.runtime_capabilities = {"native_compaction": True}
+    history = [{"role": "user", "content": "Inspect the evidence"}]
+    set_usage_anchor(agent, capture_usage_anchor(THRESHOLD + 1, 100, history), turn_base=True)
+    message = _response(0, THRESHOLD + 1).choices[0].message
+    message.codex_reasoning_items = [
+        {"type": "compaction", "encrypted_content": "checkpoint", "_issuer_kind": "codex_backend"}
+    ]
+    engine = agent.context_compressor
+    history.append(agent._build_assistant_message(message, "tool_calls"))
+    assert agent._usage_anchor is None
+    assert engine.should_defer_preflight_to_real_usage(THRESHOLD * 2)
+
+    usage = None if next_usage is None else SimpleNamespace(input_tokens=next_usage, output_tokens=1)
+    record_response_usage(
+        agent, SimpleNamespace(usage=usage), messages=history, api_call_count=2,
+        api_duration=0, compression_attempts=0, max_compression_attempts=3,
+    )
+    assert not engine.should_defer_preflight_to_real_usage(THRESHOLD * 2)
+    assert engine.should_compress() is (next_usage is not None and next_usage > THRESHOLD)
