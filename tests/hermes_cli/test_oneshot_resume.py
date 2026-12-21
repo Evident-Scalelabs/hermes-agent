@@ -37,7 +37,10 @@ class TestLoadResumeTarget:
     def test_no_resume_is_a_noop(self, tmp_path):
         db = _db_with_session(tmp_path, "s1")
         try:
-            assert _load_resume_target(db._store, None) == (None, [], None)
+            sid, history, meta = _load_resume_target(db._store, None)
+            assert (sid, history, meta) == (None, [], None)
+            ambient = _ModelChoice("profile-model", "openrouter")
+            assert _apply_stored_session_runtime(ambient, meta, explicit_model=False) is ambient
             assert _load_resume_target(db._store, "") == (None, [], None)
         finally:
             db.close()
