@@ -237,8 +237,6 @@ dependencies = [
   "nemo-relay>=1.0,<2; ((sys_platform == 'darwin' and platform_machine == 'arm64') or (sys_platform == 'linux' and platform_machine == 'x86_64' and 'android' not in platform_release) or (sys_platform == 'linux' and platform_machine == 'aarch64' and 'android' not in platform_release) or (sys_platform == 'win32' and platform_machine == 'AMD64') or (sys_platform == 'win32' and platform_machine == 'ARM64')) and python_version >= '3.14'",]
 
 [project.optional-dependencies]
-# Evident retains its provenance-aware bundled provider across upstream extraction.
-hindsight = ["hindsight-client==0.6.1"]
 # High-performance event loop — uvloop replaces the stdlib asyncio loop with
 # a libuv-backed implementation for ~2-4x throughput on uvicorn.  Gated as an
 # optional extra because libuv's ./configure does not run on Android/Termux
@@ -603,7 +601,6 @@ dev = [
 test = [
   "distlib==0.4.5; sys_platform == 'win32'",
   "anthropic==0.125.0",
-  "hindsight-client==0.6.1",
 ]
 
 [build-system]

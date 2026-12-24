@@ -76,8 +76,6 @@ def stored_session_route(session_meta, *, current_model, current_provider):
     canonical row reader is ``gateway_runtime`` (``model_config.gateway_runtime``,
     else the TUI's top-level keys). Bare ``custom`` is healed because the CLI resolve path
     hard-fails on it (the TUI gateway keeps it when a base_url exists)."""
-    if session_meta is None:
-        return None
     from persistence.conversation.sessions import parse_model_config
     from persistence.gateway.routing import resume_route
     stored_model, runtime = resume_route(parse_model_config(session_meta.get("model_config")),
