@@ -192,8 +192,6 @@ class DetachableChannel(WorkerChannel):
 
     def _reattach(self, conn, *, unpublish=None):
         """Hand the turn to a verified same-user owner: hello, its epoch, then the buffered frames."""
-        if not hasattr(socket, 'SO_PEERCRED'):
-            return False
         uid = _PEERCRED.unpack(conn.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, _PEERCRED.size))[1]
         if uid != os.getuid():  # windows-footgun: ok — POSIX only (detach_spec refuses nt)
             return False
@@ -284,6 +282,12 @@ class DetachedRPC:
                 return channel.attachments
 
         rpc.owner_attachment = attachment
+
+    @property
+    def successor_epoch(self):
+        """The epoch of the owner that last reattached; None while the bootstrap owner still serves."""
+        with self.channel.lock:
+            return self.channel.epoch
 
     def __getattr__(self, name):
         return getattr(self.rpc, name)

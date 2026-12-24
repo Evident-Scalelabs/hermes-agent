@@ -83,10 +83,9 @@ def _pin_environment() -> None:
     # Third-party packages pick a native backend at import time from ``sys.platform``
     # (psutil loads ``_pslinux`` and its POSIX-only imports); load them for the real host first.
     import psutil
-    # Load zoneinfo with the host's sysconfig data before pinning the skills platform.
-    import hermes_time
     sys.platform = "linux"  # skills index ``platforms:`` gate
 
+    import hermes_time
     hermes_time.now = lambda: FIXED_NOW  # type: ignore[assignment]
     # Every registered tool counts as available, as on a fully configured install: check_fns
     # read credentials, binaries and the tool store, which vary by host and would hide schemas.

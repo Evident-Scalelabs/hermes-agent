@@ -465,8 +465,6 @@ class _HandshakeReader(io.RawIOBase):
 
 def _handshake(record):
     """Connect and authenticate the recorded worker, without confirming ownership."""
-    if not hasattr(socket, 'SO_PEERCRED'):
-        raise AuthorityRefusal('permission_denied')
     deadline = time.monotonic() + HANDSHAKE_SECONDS
     expected = {k: record[k] for k in ('pid', 'birth', 'execution_id', 'generation')}
     while True:

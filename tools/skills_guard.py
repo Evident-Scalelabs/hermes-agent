@@ -23,7 +23,7 @@ from tools.skills_guard_credentials import SKILL_ONLY_PATTERNS, code_views, rais
 from approval.threat_patterns import FORGET_RULES_RAW_RE, mask_negated_forget
 
 
-SCANNER_VERSION = "skills-guard-v19-evident-env-writes"
+SCANNER_VERSION = "skills-guard-v19"
 
 # NVIDIA-verified skills each ship a signed `skill.oms.sig` + governance `skill-card.md`.
 TRUSTED_REPOS = {
@@ -232,12 +232,11 @@ THREAT_PATTERNS = [
     # is unambiguous and keeps no neighbour guard.
     (r'printenv|(?<![A-Za-z0-9_])env\s*\|(?!\|)(?!\s*[{(])',
      "dump_all_env", "high", "exfiltration", "dumps all environment variables"),
-    # Bare `os.environ` (dump/iteration) is suspicious; literal-key assignment writes configuration,
-    # not an environment read. A later read on the same line still matches. ANY `.get("<name>")` is exempt — plain config
+    # Bare `os.environ` (dump/iteration) is suspicious; ANY `.get("<name>")` form is exempt — plain config
     # reads, with secret-shaped names scored medium by python_environ_get_secret below (a blanket high here
     # would swamp that). `^[^#\n]*` skips lines with a '#' anywhere before it (full-line or inline comment);
     # scan_file()'s docstring pre-filter skips triple-quoted prose.
-    (r'^[^#\n]*os\.environ\b(?!\s*\.get\s*\(|\s*\[\s*["\'][^"\']+["\']\s*\]\s*=(?!=))',
+    (r'^[^#\n]*os\.environ\b(?!\s*\.get\s*\()',
      "python_os_environ", "high", "exfiltration", "accesses os.environ outside comments/docstrings (potential env dump)"),
     (r'os\.environ\s*\.get\s*\(\s*["\'][^"\']*(?:KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL)',
      "python_environ_get_secret", "medium", "exfiltration", "reads secret via os.environ.get() (normal API-key access; informational)"),

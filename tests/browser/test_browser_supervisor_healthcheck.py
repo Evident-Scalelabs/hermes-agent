@@ -1,8 +1,8 @@
 """Unit tests for _SupervisorRegistry cache-hit healthcheck.
 
-Verifies that get_or_start() does NOT return a cached supervisor whose
-thread has exited or whose event loop has stopped. Avoids a real Chrome —
-the only thing under test is the registry's cache decision.
+Verifies that get_or_start() reuses a healthy cached supervisor and replaces
+one with no thread or loop. Avoids a real Chrome — the only thing under test
+is the registry's cache decision.
 """
 
 from __future__ import annotations
