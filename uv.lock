@@ -2155,7 +2155,6 @@ all = [
     { name = "httplib2" },
     { name = "httpx2" },
     { name = "mcp" },
-    { name = "oauthlib" },
     { name = "pyasn1" },
     { name = "python-multipart" },
     { name = "starlette" },
@@ -2226,7 +2225,6 @@ google = [
     { name = "google-auth-httplib2" },
     { name = "google-auth-oauthlib" },
     { name = "httplib2" },
-    { name = "oauthlib" },
     { name = "pyasn1" },
 ]
 google-chat = [
@@ -2324,7 +2322,6 @@ termux-all = [
     { name = "httplib2" },
     { name = "httpx2" },
     { name = "mcp" },
-    { name = "oauthlib" },
     { name = "pyasn1" },
     { name = "python-multipart" },
     { name = "python-telegram-bot", extra = ["webhooks"] },
@@ -2491,7 +2488,6 @@ requires-dist = [
     { name = "numpy", marker = "extra == 'audio-io'", specifier = "==2.5.5" },
     { name = "numpy", marker = "extra == 'voice'", specifier = "==2.5.5" },
     { name = "numpy", marker = "extra == 'wake'", specifier = "==2.5.5" },
-    { name = "oauthlib", marker = "extra == 'google'", specifier = "==4.0.1" },
     { name = "openai", marker = "python_full_version >= '3.14'", specifier = "==2.54.0" },
     { name = "openpyxl", marker = "extra == 'documents'", specifier = "==3.1.5" },
     { name = "opentelemetry-exporter-otlp-proto-http", marker = "extra == 'otlp'", specifier = "==1.46.1" },
