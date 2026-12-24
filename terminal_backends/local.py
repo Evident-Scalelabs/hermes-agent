@@ -1680,15 +1680,11 @@ class LocalEnvironment(HostEnvShell):
             secret_fd, secret_reader = handoff.start_reader(self._snapshot_write_path(login), generation)
             cmd_string = cmd_string.replace(token, str(secret_fd)).replace(_secret_gen_token(session_id), generation)
         # Login invocations (init_session's env snapshot) source the user's rc /
-        # custom init files so nvm/asdf/pyenv land on PATH in the snapshot.
+        # custom init files so nvm/asdf/pyenv land on PATH in the snapshot; then the
+        # spawn env's dirs a resetting profile dropped are re-appended (#56634).
         if login:
-            from agent.session_client_env import tool_env
-            # Login rc files may replace PATH. Freeze the local client's toolchain after
-            # sourcing them, so the snapshot and subsequent commands keep its executables.
-            exports = "".join(f"export {key}={shlex.quote(run_env[key])}\n"
-                              for key in tool_env() if key in run_env and _SHELL_ENV_NAME_RE.fullmatch(key))
             cmd_string = _append_dropped_path_entries(cmd_string, run_env.get("PATH", ""))
-            cmd_string = _prepend_shell_init(exports + cmd_string, _resolve_shell_init_files())
+            cmd_string = _prepend_shell_init(cmd_string, _resolve_shell_init_files())
         command_file = None
         try:
             # Git Bash can silently truncate -c at 8,186 Unicode code points.
